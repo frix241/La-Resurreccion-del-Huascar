@@ -34,6 +34,7 @@ namespace LRH.Runtime
         public ProjectilePool Pool { get; private set; }
         public SoundFx Sounds { get; private set; }
         public bool IsPaused { get; private set; }
+        public MissionFailure FailureReason => mission == null ? MissionFailure.None : mission.FailureReason;
         public ShipActor Player => player;
         public ShipActor Convoy => convoy;
         public int MissionNumber => mission == null ? 0 : mission.Number;
@@ -130,6 +131,23 @@ namespace LRH.Runtime
             }
         }
 
+        private void ClearArena()
+        {
+            if (mission != null) mission.Finished -= OnFinished;
+            mission = null;
+            if (Arena != null)
+            {
+                Arena.gameObject.SetActive(false);
+                Destroy(Arena.gameObject);
+            }
+            Arena = null;
+            Pool = null;
+            player = null;
+            convoy = null;
+            hostiles.Clear();
+            actors = new Registry<ShipActor>();
+        }
+
         public void ReturnMenu()
         {
             reportCancellation?.Cancel();
@@ -137,14 +155,7 @@ namespace LRH.Runtime
             reportCancellation = null;
             Time.timeScale = 1;
             IsPaused = false;
-            mission = null;
-            if (Arena != null) Destroy(Arena.gameObject);
-            Arena = null;
-            Pool = null;
-            player = null;
-            convoy = null;
-            hostiles.Clear();
-            actors = new Registry<ShipActor>();
+            ClearArena();
             Sounds.Menu();
             ui.ShowMenu(progress);
         }
@@ -155,12 +166,12 @@ namespace LRH.Runtime
             reportCancellation?.Cancel();
             reportCancellation?.Dispose();
             reportCancellation = null;
-            if (Arena != null) Destroy(Arena.gameObject);
+            var definition = Campaign.Get(number);
+            ClearArena();
+            mission = new Mission(number, definition.CreateObjective());
             Time.timeScale = 1;
             IsPaused = false;
             events.Clear();
-            hostiles.Clear();
-            actors = new Registry<ShipActor>();
             Arena = new GameObject("Mission " + number + " / Arena").transform;
             var sea = new GameObject("Océano abierto").AddComponent<OpenSea>();
             sea.transform.SetParent(Arena, false);
@@ -168,30 +179,10 @@ namespace LRH.Runtime
             Pool = new GameObject("Projectiles").AddComponent<ProjectilePool>();
             Pool.transform.SetParent(Arena, false);
             Pool.Sounds=Sounds;
-            player = ShipActor.Spawn(this, "huascar", "huascar", Faction.Player, new Vector2(-8, -1));
-            if (number == 1)
-            {
-                mission = new Mission(1, new EliminateObjective("patrol"));
-                hostiles.Add(patrolFactory.Create(this, "patrol", new Vector2(5, 2), player));
-
-            }
-            else if (number == 2)
-            {
-                mission = new Mission(2, new EscortObjective("convoy"));
-                convoy = ShipActor.Spawn(this, "convoy", "convoy", Faction.Ally, new Vector2(-9, -4));
-                convoy.transform.rotation = Quaternion.Euler(0, 0, -90);
-                hostiles.Add(patrolFactory.Create(this, "patrol-2", new Vector2(1, -1), convoy));
-                hostiles.Add(gunboatFactory.Create(this, "gunboat", new Vector2(8, -1), convoy));
-
-            }
-            else
-            {
-                mission = new Mission(3, new EliminateManyObjective("battery1", "battery2"));
-                hostiles.Add(ShipActor.Spawn(this, "battery1", "battery", Faction.Enemy, new Vector2(34, 18), player, new ChaseStrategy()));
-                hostiles.Add(ShipActor.Spawn(this, "battery2", "battery", Faction.Enemy, new Vector2(32, -18), player, new ChaseStrategy()));
-
-
-            }
+            var scenario = MissionSpawner.Spawn(this, number, patrolFactory, gunboatFactory);
+            player = scenario.Player;
+            convoy = scenario.Convoy;
+            hostiles.AddRange(scenario.Hostiles);
             cameraVelocity = Vector3.zero;
             cameraPosition = player.transform.position + new Vector3(0, 0, -20);
             GameCamera.transform.position = cameraPosition;
@@ -202,26 +193,10 @@ namespace LRH.Runtime
 
         public void PreviewMission(int number)
         {
-            if (progress.CanPlay(number)) ui.ShowIntro(number);
-        }
-
-        private void Island(Vector2 position, float scale)
-        {
-            var go = new GameObject("Isla / obstáculo");
-            go.transform.SetParent(Arena, false);
-            go.transform.position = position;
-            go.transform.localScale = Vector3.one * scale;
-            var shadow = new GameObject("Sombra de isla");
-            shadow.transform.SetParent(go.transform, false);
-            shadow.transform.localPosition = new Vector3(.22f, -.2f, .08f);
-            shadow.transform.localScale = new Vector3(1.18f, .72f, 1);
-            var shadowRenderer = shadow.AddComponent<SpriteRenderer>();
-            shadowRenderer.sprite = Visuals.Sprite("island");
-            shadowRenderer.color = new Color(.002f, .012f, .018f, .5f);
-            shadowRenderer.sortingOrder = 4;
-            go.AddComponent<SpriteRenderer>().sprite = Visuals.Sprite("island");
-            var collider = go.AddComponent<CircleCollider2D>();
-            collider.radius = 1.05f;
+            if (!progress.CanPlay(number)) return;
+            IsPaused = true;
+            Time.timeScale = 0;
+            ui.ShowIntro(number);
         }
 
         public void Destroyed(string id, bool isPlayer)

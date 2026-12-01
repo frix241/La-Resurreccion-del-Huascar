@@ -79,6 +79,116 @@ namespace LRH.Tests
             return null;
         }
 
+        private IEnumerator UnlockCampaign()
+        {
+            root.ReturnMenu();
+            Object.Destroy(root.gameObject);
+            yield return null;
+            repository = new MemoryRepository(true, true);
+            var director = new GameObject("Unlocked test director");
+            director.SetActive(false);
+            root = director.AddComponent<GameRoot>();
+            root.ConfigureRepository(repository);
+            director.SetActive(true);
+        }
+
+        private IEnumerator HitWithProjectile(ShipActor target, bool flyToTarget = false)
+        {
+            var health = target.Health;
+            int before = health.Current;
+            Vector2 at = target.transform.position;
+            root.Pool.Spawn(root.Player, flyToTarget ? at + Vector2.left * 3 : at, Vector2.right, 25);
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (health.Current == before && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(Mathf.Max(0, before - 25), health.Current, "A real projectile must hit exactly once.");
+        }
+
+        private IEnumerator FastForwardUntilFinished()
+        {
+            float previousMaximum = Time.maximumDeltaTime;
+            Time.maximumDeltaTime = 2;
+            Time.timeScale = 100;
+            try
+            {
+                float deadline = Time.realtimeSinceStartup + 12;
+                while (root.CurrentState == MissionState.Playing && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+            }
+            finally
+            {
+                Time.maximumDeltaTime = previousMaximum;
+                Time.timeScale = root.CurrentState == MissionState.Playing ? 1 : 0;
+            }
+            Assert.AreNotEqual(MissionState.Playing, root.CurrentState, "Mission should finish during accelerated simulation.");
+        }
+
+        [UnityTest]
+        public IEnumerator Escort_RealProjectileCombatAndFullRouteCompleteMission()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            foreach (var id in new[] { "patrol-2", "gunboat" })
+            {
+                var enemy = Ship(id);
+                while (enemy != null && enemy.Alive) yield return HitWithProjectile(enemy);
+            }
+            yield return FastForwardUntilFinished();
+            Assert.AreEqual(MissionState.Victory, root.CurrentState);
+            Assert.GreaterOrEqual(root.Convoy.transform.position.x, 8.99f);
+            Assert.IsTrue(root.Convoy.Alive);
+            Assert.AreEqual(1, repository.SaveCount);
+            Assert.IsTrue(repository.Load().IsCompleted(2));
+        }
+
+        [UnityTest]
+        public IEnumerator Escort_EnemyProjectileDestroysConvoyAndDoesNotSaveVictory()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            root.Pool.Spawn(Ship("gunboat"), root.Convoy.transform.position, Vector2.up, 120);
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (root.CurrentState == MissionState.Playing && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(MissionState.Defeat, root.CurrentState);
+            Assert.AreEqual(MissionFailure.ObjectiveDestroyed, root.FailureReason);
+            Assert.AreEqual(0, repository.SaveCount);
+        }
+
+        [UnityTest]
+        public IEnumerator Batteries_FlyingProjectilesMustDestroyBothToWin()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(3);
+            foreach (var id in new[] { "battery1", "battery2" })
+            {
+                var battery = Ship(id);
+                while (battery != null && battery.Alive) yield return HitWithProjectile(battery, true);
+                if (id == "battery1") Assert.AreEqual(MissionState.Playing, root.CurrentState);
+            }
+            yield return null;
+            Assert.AreEqual(MissionState.Victory, root.CurrentState);
+            Assert.AreEqual(1, repository.SaveCount);
+            Assert.IsTrue(repository.Load().IsCompleted(3));
+        }
+
+        [UnityTest]
+        public IEnumerator MissionTwoToThree_ClearsOldConvoyImmediatelyAndRemovesItsHud()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            var previousArena = root.Arena;
+            var previousConvoy = root.Convoy;
+            root.StartMission(3);
+            Assert.IsNull(root.Convoy);
+            Assert.IsFalse(previousArena.gameObject.activeSelf);
+            Assert.IsFalse(previousConvoy.gameObject.activeInHierarchy);
+            Assert.AreEqual(3, root.Arena.GetComponentsInChildren<ShipActor>().Length);
+            yield return null;
+            Assert.IsTrue(previousArena == null);
+            Assert.IsNull(GameObject.Find("Convoy / barra de vida"));
+            foreach (var text in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+                Assert.IsFalse(text.text.StartsWith("Convoy   "));
+        }
+
         [UnityTest]
         public IEnumerator Victory_UsesOwnBackgroundAndContinueStartsUnlockedMission()
         {

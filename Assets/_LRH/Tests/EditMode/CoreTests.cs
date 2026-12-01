@@ -7,6 +7,14 @@ namespace LRH.Tests
 {
     public sealed class CoreTests
     {
+        [Test] public void Campaign_CreatesFreshObjectivesForEveryAttempt()
+        {
+            var first = Campaign.Get(3).CreateObjective();
+            first.Destroy("battery1"); first.Destroy("battery2");
+            Assert.IsTrue(first.Complete);
+            Assert.IsFalse(Campaign.Get(3).CreateObjective().Complete);
+        }
+
         [Test] public void Damage_25_ReducesHealthTo75()
         { var health = new Health(100); health.TakeDamage(25); Assert.AreEqual(75, health.Current); }
 

@@ -126,19 +126,15 @@ namespace LRH.Runtime
         public void ShowIntro(int number)
         {
             Clear();
+            var definition = Campaign.Get(number);
             var panel = Panel("Carta de misión", Navy);
             Text(panel, "MISIÓN 0" + number, 38, new Vector2(-380, -142), new Vector2(700, 70), Gold);
-            string title = number == 1 ? "ECOS DEL PACÍFICO" : number == 2 ? "CONVOY BAJO FUEGO" : "SILENCIO EN LA COSTA";
-            string story = number == 1
-                ? "En una historia alternativa, una patrullera amenaza la ruta de suministros.\nIntercepta la nave antes de que cierre el paso."
-                : number == 2
-                    ? "Un convoy aliado cruza aguas hostiles.\nDefiéndelo hasta que alcance la salida oriental."
-                    : "Dos baterías costeras impiden navegar.\nInutilízalas sin perder al Huáscar.";
-            Text(panel, title, 67, new Vector2(-380, -252), new Vector2(780, 116), Cream, FontStyle.Bold);
-            Text(panel, story, 31, new Vector2(-380, -415), new Vector2(760, 175), Cream);
-            ChartCard(panel, new Vector2(560, -365), new Vector2(700, 420), "LITORAL DEL PACÍFICO  /  CARTA DE OPERACIONES");
-            Button(panel, "Iniciar misión", new Vector2(-380, -650), () => root.StartMission(number), true, new Vector2(650, 82));
-            Button(panel, "Volver al menú", new Vector2(-380, -765), root.ReturnMenu, true, new Vector2(650, 82));
+            Text(panel, definition.Title, 60, new Vector2(-380, -252), new Vector2(780, 116), Cream, FontStyle.Bold);
+            var story = Text(panel, definition.Story, 28, new Vector2(-380, -500), new Vector2(760, 300), Cream);
+            story.alignment = TextAnchor.UpperLeft;
+            ChartCard(panel, new Vector2(560, -345), new Vector2(700, 390), "LITORAL DEL PACÍFICO  /  CARTA DE OPERACIONES");
+            Button(panel, "Iniciar misión", new Vector2(-380, -770), () => root.StartMission(number), true, new Vector2(650, 82));
+            Button(panel, "Volver al menú", new Vector2(-380, -875), root.ReturnMenu, true, new Vector2(650, 82));
             Footer(panel, "Esta obra es ficción; no representa sucesos históricos reales.");
         }
 
@@ -222,9 +218,8 @@ namespace LRH.Runtime
                 update(actor.Health.Current,actor.Health.Max);
             }
             var heading=HudCard("Misión actual",(canvasRect.rect.width-660)/2,24,660,104);
-            string[] titles={"","ECOS DEL PACÍFICO","CONVOY BAJO FUEGO","SILENCIO EN LA COSTA"};
             HudText(heading,"MISIÓN 0"+number,20,24,12,612,28,Gold,true).alignment=TextAnchor.MiddleCenter;
-            HudText(heading,titles[number],25,24,48,612,38,Cream,true).alignment=TextAnchor.MiddleCenter;
+            HudText(heading,Campaign.Get(number).Title,25,24,48,612,38,Cream,true).alignment=TextAnchor.MiddleCenter;
             minimapRect=ChartCard(canvasRect,Vector2.zero,new Vector2(320,266),"CARTA TÁCTICA");
             var mapCard=(RectTransform)minimapRect.parent.parent;
             mapCard.anchorMin=mapCard.anchorMax=new Vector2(1,1); mapCard.pivot=new Vector2(1,1);
@@ -323,9 +318,7 @@ namespace LRH.Runtime
             heading.font=titleFont;
             HudText(card.transform,"MISIÓN 0"+number+" · "+(victory?"Objetivo cumplido":"Operación interrumpida"),23,40,134,670,48,Cream,true);
             string message=victory
-                ? number==1?"La patrullera ha sido neutralizada. La ruta queda libre para el convoy."
-                    :number==2?"El convoy llegó a destino. Es hora de asegurar la costa."
-                    :"Las baterías han sido neutralizadas. La campaña ha concluido."
+                ? Campaign.Get(number).VictoryText
                 :failure==MissionFailure.ObjectiveDestroyed?"El convoy fue destruido. Mantente cerca y protege su ruta en el próximo intento."
                     :"El Huáscar ha sido destruido. Reagrupa la flota y vuelve a intentarlo.";
             HudText(card.transform,message,26,40,210,670,126,Cream).alignment=TextAnchor.UpperLeft;

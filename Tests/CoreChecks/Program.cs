@@ -35,6 +35,7 @@ var cases = new (string name, Action test)[]
     ("T31 mission tells convoy loss from player loss", () => { var m = new Mission(2, new EscortObjective("convoy")); m.Destroy("convoy"); m.Resolve(); Check(m.FailureReason == MissionFailure.ObjectiveDestroyed); }),
     ("T32 simultaneous convoy and player loss prioritizes player", () => { var m = new Mission(2, new EscortObjective("convoy")); m.Destroy("convoy"); m.KillPlayer(); m.Resolve(); Check(m.FailureReason == MissionFailure.PlayerDestroyed); }),
     ("T33 damage contract dispatches to health", () => { IDamageable target = new Health(20); target.TakeDamage(7); Check(((Health)target).Current == 13); }),
+    ("T38 campaign objectives are fresh on retry", () => { var definition = Campaign.Get(3); var a = definition.CreateObjective(); a.Destroy("battery1"); a.Destroy("battery2"); Check(a.Complete && !definition.CreateObjective().Complete); }),
 };
 
 int failures = 0;

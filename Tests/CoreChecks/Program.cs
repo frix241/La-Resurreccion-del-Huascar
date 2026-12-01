@@ -35,8 +35,12 @@ var cases = new (string name, Action test)[]
     ("T31 mission tells convoy loss from player loss", () => { var m = new Mission(2, new EscortObjective("convoy")); m.Destroy("convoy"); m.Resolve(); Check(m.FailureReason == MissionFailure.ObjectiveDestroyed); }),
     ("T32 simultaneous convoy and player loss prioritizes player", () => { var m = new Mission(2, new EscortObjective("convoy")); m.Destroy("convoy"); m.KillPlayer(); m.Resolve(); Check(m.FailureReason == MissionFailure.PlayerDestroyed); }),
     ("T33 damage contract dispatches to health", () => { IDamageable target = new Health(20); target.TakeDamage(7); Check(((Health)target).Current == 13); }),
-    ("T37 difficulty scales pressure and time", () => { var easy = DifficultySettings.For(Difficulty.Easy); var hard = DifficultySettings.For(Difficulty.Hard); Check(easy.EnemyHealth == 1 && hard.EnemyDamage > easy.EnemyDamage && hard.EnemyCooldown < easy.EnemyCooldown); }),
+    ("T34 timeout loses without completing objective", () => { var m = new Mission(1, new EliminateObjective("patrol"), 2); m.AdvanceTime(2); m.Resolve(); Check(m.State == MissionState.Defeat && m.FailureReason == MissionFailure.TimeExpired && m.RemainingSeconds == 0); }),
+    ("T35 timeout takes precedence at deadline", () => { var m = new Mission(1, new EliminateObjective("patrol"), 1); m.Destroy("patrol"); m.AdvanceTime(1); m.Resolve(); Check(m.State == MissionState.Defeat); }),
+    ("T36 victory stops the mission clock", () => { var m = new Mission(1, new EliminateObjective("patrol"), 10); m.AdvanceTime(2); m.Destroy("patrol"); m.Resolve(); m.AdvanceTime(100); Check(m.State == MissionState.Victory && m.RemainingSeconds == 8); }),
+    ("T37 difficulty scales pressure and time", () => { var easy = DifficultySettings.For(Difficulty.Easy); var hard = DifficultySettings.For(Difficulty.Hard); Check(easy.EnemyHealth == 1 && hard.EnemyDamage > easy.EnemyDamage && hard.EnemyCooldown < easy.EnemyCooldown && hard.TimeLimitFor(3) < easy.TimeLimitFor(3)); }),
     ("T38 campaign objectives are fresh on retry", () => { var definition = Campaign.Get(3); var a = definition.CreateObjective(); a.Destroy("battery1"); a.Destroy("battery2"); Check(a.Complete && !definition.CreateObjective().Complete); }),
+    ("T39 invalid clock input is rejected", () => { var m = new Mission(1, new EliminateObjective("patrol")); Throws<ArgumentOutOfRangeException>(() => m.AdvanceTime(double.NaN)); Check(m.RemainingSeconds == 180); }),
 };
 
 int failures = 0;

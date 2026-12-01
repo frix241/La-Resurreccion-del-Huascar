@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LRH.Core
 {
     public enum MissionState { Playing, Victory, Defeat }
-    public enum MissionFailure { None, PlayerDestroyed, ObjectiveDestroyed }
+    public enum MissionFailure { None, PlayerDestroyed, ObjectiveDestroyed, TimeExpired }
 
     public interface IMissionObjective
     {
@@ -53,14 +53,25 @@ namespace LRH.Core
         private readonly IMissionObjective objective;
         private bool playerDead;
         public int Number { get; }
+        public double TimeLimitSeconds { get; }
+        public double RemainingSeconds { get; private set; }
         public MissionState State { get; private set; } = MissionState.Playing;
         public MissionFailure FailureReason { get; private set; } = MissionFailure.None;
         public event Action<MissionState> Finished;
-        public Mission(int number, IMissionObjective objective)
+        public Mission(int number, IMissionObjective objective, double timeLimitSeconds = 180)
         {
             if (number < 1 || number > 3) throw new ArgumentOutOfRangeException(nameof(number));
+            if (double.IsNaN(timeLimitSeconds) || double.IsInfinity(timeLimitSeconds) || timeLimitSeconds <= 0)
+                throw new ArgumentOutOfRangeException(nameof(timeLimitSeconds));
             Number = number;
             this.objective = objective ?? throw new ArgumentNullException(nameof(objective));
+            TimeLimitSeconds = RemainingSeconds = timeLimitSeconds;
+        }
+        public void AdvanceTime(double seconds)
+        {
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(seconds));
+            if (State == MissionState.Playing) RemainingSeconds = Math.Max(0, RemainingSeconds - seconds);
         }
         public void KillPlayer() { if (State == MissionState.Playing) playerDead = true; }
         public void Destroy(string id) { if (State == MissionState.Playing) objective.Destroy(id); }
@@ -71,6 +82,7 @@ namespace LRH.Core
             if (State != MissionState.Playing) return;
             if (playerDead) { State = MissionState.Defeat; FailureReason = MissionFailure.PlayerDestroyed; }
             else if (objective.Failed) { State = MissionState.Defeat; FailureReason = MissionFailure.ObjectiveDestroyed; }
+            else if (RemainingSeconds <= 0) { State = MissionState.Defeat; FailureReason = MissionFailure.TimeExpired; }
             else if (objective.Complete) State = MissionState.Victory;
             if (State != MissionState.Playing) Finished?.Invoke(State);
         }

@@ -36,6 +36,7 @@ namespace LRH.Runtime
         public bool IsPaused { get; private set; }
         public Difficulty SelectedDifficulty { get; private set; } = Difficulty.Easy;
         public DifficultySettings CurrentSettings { get; private set; } = DifficultySettings.For(Difficulty.Easy);
+        public double RemainingSeconds => mission == null ? 0 : mission.RemainingSeconds;
         public MissionFailure FailureReason => mission == null ? MissionFailure.None : mission.FailureReason;
         public ShipActor Player => player;
         public ShipActor Convoy => convoy;
@@ -133,6 +134,11 @@ namespace LRH.Runtime
             }
         }
 
+        private void FixedUpdate()
+        {
+            if (mission != null && !IsPaused) mission.AdvanceTime(Time.fixedDeltaTime);
+        }
+
         private void ClearArena()
         {
             if (mission != null) mission.Finished -= OnFinished;
@@ -171,7 +177,7 @@ namespace LRH.Runtime
             var definition = Campaign.Get(number);
             ClearArena();
             CurrentSettings = DifficultySettings.For(SelectedDifficulty);
-            mission = new Mission(number, definition.CreateObjective());
+            mission = new Mission(number, definition.CreateObjective(), CurrentSettings.TimeLimitFor(number));
             Time.timeScale = 1;
             IsPaused = false;
             events.Clear();

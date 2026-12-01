@@ -147,7 +147,8 @@ namespace LRH.Tests
                 Assert.AreEqual(difficulty == Difficulty.Easy ? 50 : difficulty == Difficulty.Normal ? 63 : 75,
                     Ship("patrol").Health.Max);
                 Assert.AreEqual(100, root.Player.Health.Max);
-                StringAssert.Contains(settings.Name.ToUpperInvariant(), GameObject.Find("Dificultad actual").GetComponent<Text>().text);
+                Assert.AreEqual(settings.TimeLimitFor(1), root.RemainingSeconds);
+                StringAssert.Contains(settings.Name.ToUpperInvariant(), GameObject.Find("Tiempo restante").GetComponent<Text>().text);
                 yield return null;
             }
         }
@@ -164,7 +165,7 @@ namespace LRH.Tests
             {
                 if (text.text == Campaign.Get(1).Story) story = text;
                 if (text.text == Campaign.Get(1).Title) title = text;
-                if (text.text.Contains("Enemigos:")) explanation = text;
+                if (text.text.Contains("Al agotarse el tiempo")) explanation = text;
             }
             Assert.IsNotNull(story); Assert.IsNotNull(title); Assert.IsNotNull(explanation);
             var storyCorners = new Vector3[4]; var titleCorners = new Vector3[4];
@@ -200,6 +201,46 @@ namespace LRH.Tests
             root.StartMission(3);
             Assert.AreEqual(105, Ship("battery1").Health.Max);
             Assert.AreEqual(0, ShipConfig.Load("battery").ForEnemy(root.CurrentSettings).speed);
+        }
+
+        [UnityTest]
+        public IEnumerator MissionClock_CountsSimulationTimeAndFreezesOnPause()
+        {
+            root.StartMission(1);
+            double before = root.RemainingSeconds;
+            yield return new WaitForSeconds(.12f);
+            Assert.Less(root.RemainingSeconds, before);
+            root.Pause();
+            double paused = root.RemainingSeconds;
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.AreEqual(paused, root.RemainingSeconds);
+            root.Resume();
+            StringAssert.Contains("TIEMPO", GameObject.Find("Tiempo restante").GetComponent<Text>().text);
+            yield return new WaitForSeconds(.06f);
+            Assert.Less(root.RemainingSeconds, paused);
+        }
+
+        [UnityTest]
+        public IEnumerator Timeout_ShowsSpecificDefeatDoesNotUnlockAndRetryResetsHardMode()
+        {
+            root.SelectDifficulty(Difficulty.Hard);
+            root.StartMission(1);
+            Ship("patrol").enabled = false;
+            root.Player.enabled = false;
+            yield return FastForwardUntilFinished();
+            Assert.AreEqual(MissionState.Defeat, root.CurrentState);
+            Assert.AreEqual(MissionFailure.TimeExpired, root.FailureReason);
+            Assert.AreEqual(0, root.RemainingSeconds);
+            Assert.AreEqual(0, repository.SaveCount);
+            Assert.IsFalse(repository.Load().CanPlay(2));
+            string text = "";
+            foreach (var label in Object.FindObjectsByType<Text>(FindObjectsSortMode.None)) text += label.text;
+            StringAssert.Contains("Tiempo agotado", text);
+            root.Retry();
+            Assert.AreEqual(Difficulty.Hard, root.CurrentSettings.Level);
+            Assert.AreEqual(90, root.RemainingSeconds);
+            Assert.AreEqual(75, Ship("patrol").Health.Max);
+            Assert.AreEqual(MissionState.Playing, root.CurrentState);
         }
 
         [UnityTest]

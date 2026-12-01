@@ -7,6 +7,67 @@ namespace LRH.Tests
 {
     public sealed class CoreTests
     {
+        [TestCase(1, Difficulty.Easy, 180)]
+        [TestCase(2, Difficulty.Easy, 180)]
+        [TestCase(3, Difficulty.Easy, 300)]
+        [TestCase(1, Difficulty.Normal, 120)]
+        [TestCase(2, Difficulty.Normal, 120)]
+        [TestCase(3, Difficulty.Normal, 240)]
+        [TestCase(1, Difficulty.Hard, 90)]
+        [TestCase(2, Difficulty.Hard, 90)]
+        [TestCase(3, Difficulty.Hard, 180)]
+        public void EachMission_ExpiresAtItsDifficultyLimit(int number, Difficulty difficulty, int seconds)
+        {
+            var settings = DifficultySettings.For(difficulty);
+            var mission = new Mission(number, Campaign.Get(number).CreateObjective(), settings.TimeLimitFor(number));
+            Assert.AreEqual(seconds, mission.RemainingSeconds);
+            mission.AdvanceTime(seconds - .5);
+            mission.Resolve();
+            Assert.AreEqual(MissionState.Playing, mission.State);
+            mission.AdvanceTime(.5);
+            mission.Resolve();
+            Assert.AreEqual(0, mission.RemainingSeconds);
+            Assert.AreEqual(MissionFailure.TimeExpired, mission.FailureReason);
+        }
+
+        [Test] public void TimeExpiry_WinsOverObjectiveCompletedAtDeadlineAndNotifiesOnce()
+        {
+            var mission = new Mission(1, new EliminateObjective("patrol"), 1);
+            int notifications = 0;
+            mission.Finished += state => notifications++;
+            mission.AdvanceTime(1);
+            mission.Destroy("patrol");
+            mission.Resolve();
+            mission.Resolve();
+            Assert.AreEqual(MissionState.Defeat, mission.State);
+            Assert.AreEqual(MissionFailure.TimeExpired, mission.FailureReason);
+            Assert.AreEqual(1, notifications);
+        }
+
+        [Test] public void CompletedMission_StopsClockAndCannotBecomeTimeoutDefeat()
+        {
+            var mission = new Mission(1, new EliminateObjective("patrol"), 2);
+            mission.AdvanceTime(1);
+            mission.Destroy("patrol");
+            mission.Resolve();
+            mission.AdvanceTime(100);
+            mission.Resolve();
+            Assert.AreEqual(MissionState.Victory, mission.State);
+            Assert.AreEqual(1, mission.RemainingSeconds);
+        }
+
+        [TestCase(0)] [TestCase(-1)] [TestCase(double.NaN)] [TestCase(double.PositiveInfinity)]
+        public void InvalidTimeLimit_IsRejected(double seconds)
+        { Assert.Throws<ArgumentOutOfRangeException>(() => new Mission(1, new EliminateObjective("x"), seconds)); }
+
+        [TestCase(-1)] [TestCase(double.NaN)] [TestCase(double.PositiveInfinity)]
+        public void InvalidElapsedTime_DoesNotChangeClock(double seconds)
+        {
+            var mission = new Mission(1, new EliminateObjective("x"), 5);
+            Assert.Throws<ArgumentOutOfRangeException>(() => mission.AdvanceTime(seconds));
+            Assert.AreEqual(5, mission.RemainingSeconds);
+        }
+
         [Test] public void Difficulty_IncreasesEnemyPressureAndPreservesEasyStats()
         {
             var easy = DifficultySettings.For(Difficulty.Easy);

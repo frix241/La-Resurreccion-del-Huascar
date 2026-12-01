@@ -35,5 +35,11 @@ namespace LRH.Core
             }
         }
 
+        public double TimeLimitFor(int mission)
+        {
+            if (mission < 1 || mission > 3) throw new ArgumentOutOfRangeException(nameof(mission));
+            if (mission == 3) return Level == Difficulty.Easy ? 300 : Level == Difficulty.Normal ? 240 : 180;
+            return Level == Difficulty.Easy ? 180 : Level == Difficulty.Normal ? 120 : 90;
+        }
     }
 }

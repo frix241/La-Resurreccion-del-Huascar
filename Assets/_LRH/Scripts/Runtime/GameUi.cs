@@ -33,6 +33,7 @@ namespace LRH.Runtime
         private Text navigationLabel;
         private Image playerFill, convoyFill;
         private Text objectiveList, objectiveCount;
+        private Text timerLabel;
         private int hudMission;
         private IReadOnlyList<ShipActor> hudEnemies;
         private readonly List<string> objectiveNames=new List<string>();
@@ -89,6 +90,7 @@ namespace LRH.Runtime
             mapMarkers.Clear();
             playerFill = convoyFill = null;
             objectiveList = objectiveCount = null;
+            timerLabel = null;
             hudEnemies = null;
             objectiveNames.Clear();
             // EventSystem survives screen changes; all other screen children are temporary.
@@ -153,7 +155,8 @@ namespace LRH.Runtime
             string combat = settings.Level == Difficulty.Easy ? "Estadísticas originales de combate."
                 : settings.Level == Difficulty.Normal ? "Enemigos: +25 % vida, +20 % daño, +10 % velocidad.\nDisparan con un intervalo 10 % menor."
                 : "Enemigos: +50 % vida, +40 % daño, +20 % velocidad.\nDisparan con un intervalo 20 % menor.";
-            Text(panel, combat, 25, new Vector2(560, -815), new Vector2(700, 150), Cream);
+            Text(panel, combat + "\nLímite: " + FormatTime(settings.TimeLimitFor(number)) +
+                " · Al agotarse el tiempo, pierdes.", 25, new Vector2(560, -815), new Vector2(700, 150), Cream);
             Button(panel, "Iniciar misión", new Vector2(-380, -770), () => root.StartMission(number), true, new Vector2(650, 82));
             Button(panel, "Volver al menú", new Vector2(-380, -875), root.ReturnMenu, true, new Vector2(650, 82));
             Footer(panel, "Esta obra es ficción; no representa sucesos históricos reales.");
@@ -241,9 +244,10 @@ namespace LRH.Runtime
             var heading=HudCard("Misión actual",(canvasRect.rect.width-660)/2,24,660,140);
             HudText(heading,"MISIÓN 0"+number,20,24,12,612,28,Gold,true).alignment=TextAnchor.MiddleCenter;
             HudText(heading,Campaign.Get(number).Title,25,24,48,612,38,Cream,true).alignment=TextAnchor.MiddleCenter;
-            var difficultyLabel = HudText(heading,root.CurrentSettings.Name.ToUpperInvariant(),23,24,94,612,32,Gold,true);
-            difficultyLabel.gameObject.name = "Dificultad actual";
-            difficultyLabel.alignment = TextAnchor.MiddleCenter;
+            timerLabel = HudText(heading,"",23,24,94,612,32,Gold,true);
+            timerLabel.gameObject.name = "Tiempo restante";
+            timerLabel.alignment = TextAnchor.MiddleCenter;
+            UpdateTimer();
             minimapRect=ChartCard(canvasRect,Vector2.zero,new Vector2(320,266),"CARTA TÁCTICA");
             var mapCard=(RectTransform)minimapRect.parent.parent;
             mapCard.anchorMin=mapCard.anchorMax=new Vector2(1,1); mapCard.pivot=new Vector2(1,1);
@@ -343,6 +347,7 @@ namespace LRH.Runtime
             HudText(card.transform,"MISIÓN 0"+number+" · "+root.CurrentSettings.Name+" · "+(victory?"Objetivo cumplido":"Operación interrumpida"),23,40,134,670,48,Cream,true);
             string message=victory
                 ? Campaign.Get(number).VictoryText
+                :failure==MissionFailure.TimeExpired?"Tiempo agotado. La ventana de operación se cerró antes de cumplir el objetivo. Reintenta la misión o elige otra dificultad en el menú."
                 :failure==MissionFailure.ObjectiveDestroyed?"El convoy fue destruido. Mantente cerca y protege su ruta en el próximo intento."
                     :"El Huáscar ha sido destruido. Reagrupa la flota y vuelve a intentarlo.";
             HudText(card.transform,message,26,40,210,670,126,Cream).alignment=TextAnchor.UpperLeft;
@@ -380,6 +385,7 @@ namespace LRH.Runtime
 
         private void Update()
         {
+            UpdateTimer();
             UpdateObjectives();
             UpdateNavigation();
             if (minimapRect == null) return;
@@ -403,6 +409,19 @@ namespace LRH.Runtime
                 float pulse = 1f + Mathf.Sin(Time.unscaledTime * 3.2f + marker.Phase) * .16f;
                 marker.Halo.localScale = Vector3.one * pulse;
             }
+        }
+
+        private static string FormatTime(double seconds)
+        {
+            int total = (int)Math.Ceiling(Math.Max(0, seconds));
+            return (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
+        }
+
+        private void UpdateTimer()
+        {
+            if (timerLabel == null) return;
+            timerLabel.text = root.CurrentSettings.Name.ToUpperInvariant() + "  ·  TIEMPO " + FormatTime(root.RemainingSeconds);
+            timerLabel.color = root.RemainingSeconds <= 30 ? Signal : Gold;
         }
 
         private void UpdateNavigation()

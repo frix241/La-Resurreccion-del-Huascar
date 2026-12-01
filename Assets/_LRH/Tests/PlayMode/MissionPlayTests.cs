@@ -123,6 +123,86 @@ namespace LRH.Tests
         }
 
         [UnityTest]
+        public IEnumerator DifficultyButtons_StartSelectedModeWithMatchingHudAndEnemyHealth()
+        {
+            foreach (var difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            {
+                root.ReturnMenu();
+                root.PreviewMission(1);
+                var settings = DifficultySettings.For(difficulty);
+                Button choice = null;
+                foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                    if (button.GetComponentInChildren<Text>().text == settings.Name) choice = button;
+                Assert.IsNotNull(choice);
+                choice.onClick.Invoke();
+                Assert.AreEqual(difficulty, root.SelectedDifficulty);
+                Assert.IsNull(root.Arena, "Selecting difficulty must not start the simulation.");
+                yield return new WaitForSecondsRealtime(.05f);
+                Button start = null;
+                foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                    if (button.GetComponentInChildren<Text>().text == "Iniciar misión") start = button;
+                Assert.IsNotNull(start);
+                start.onClick.Invoke();
+                Assert.AreEqual(difficulty, root.CurrentSettings.Level);
+                Assert.AreEqual(difficulty == Difficulty.Easy ? 50 : difficulty == Difficulty.Normal ? 63 : 75,
+                    Ship("patrol").Health.Max);
+                Assert.AreEqual(100, root.Player.Health.Max);
+                StringAssert.Contains(settings.Name.ToUpperInvariant(), GameObject.Find("Dificultad actual").GetComponent<Text>().text);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Briefing_StoryAndDifficultyExplanationDoNotOverlapTitleOrButtons()
+        {
+            root.SelectDifficulty(Difficulty.Hard);
+            root.PreviewMission(1);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Text story = null, title = null, explanation = null;
+            foreach (var text in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+            {
+                if (text.text == Campaign.Get(1).Story) story = text;
+                if (text.text == Campaign.Get(1).Title) title = text;
+                if (text.text.Contains("Enemigos:")) explanation = text;
+            }
+            Assert.IsNotNull(story); Assert.IsNotNull(title); Assert.IsNotNull(explanation);
+            var storyCorners = new Vector3[4]; var titleCorners = new Vector3[4];
+            story.rectTransform.GetWorldCorners(storyCorners);
+            title.rectTransform.GetWorldCorners(titleCorners);
+            Assert.Less(storyCorners[1].y, titleCorners[0].y, "Story must start below the mission title.");
+            var detailCorners = new Vector3[4]; var buttonCorners = new Vector3[4];
+            explanation.rectTransform.GetWorldCorners(detailCorners);
+            foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+            {
+                if (button.GetComponentInChildren<Text>().text != "Normal") continue;
+                ((RectTransform)button.transform).GetWorldCorners(buttonCorners);
+                Assert.Less(detailCorners[1].y, buttonCorners[0].y, "Explanation must start below the difficulty buttons.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyDifficulty_DoesNotMutateBaseConfigsOrAlliedShips()
+        {
+            yield return UnlockCampaign();
+            root.SelectDifficulty(Difficulty.Hard);
+            root.StartMission(2);
+            Assert.AreEqual(150, Ship("gunboat").Health.Max);
+            Assert.AreEqual(120, root.Convoy.Health.Max);
+            Assert.AreEqual(100, root.Player.Health.Max);
+            var original = ShipConfig.Load("gunboat");
+            var adjusted = original.ForEnemy(root.CurrentSettings);
+            Assert.AreEqual(100, original.health);
+            Assert.AreEqual(18, original.damage);
+            Assert.AreEqual(26, adjusted.damage);
+            Assert.AreEqual(2.16f, adjusted.speed, .001f);
+            Assert.AreEqual(1.76f, adjusted.cooldown, .001f);
+            root.StartMission(3);
+            Assert.AreEqual(105, Ship("battery1").Health.Max);
+            Assert.AreEqual(0, ShipConfig.Load("battery").ForEnemy(root.CurrentSettings).speed);
+        }
+
+        [UnityTest]
         public IEnumerator Escort_RealProjectileCombatAndFullRouteCompleteMission()
         {
             yield return UnlockCampaign();

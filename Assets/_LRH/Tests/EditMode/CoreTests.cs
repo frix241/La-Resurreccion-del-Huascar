@@ -7,6 +7,26 @@ namespace LRH.Tests
 {
     public sealed class CoreTests
     {
+        [Test] public void Difficulty_IncreasesEnemyPressureAndPreservesEasyStats()
+        {
+            var easy = DifficultySettings.For(Difficulty.Easy);
+            var normal = DifficultySettings.For(Difficulty.Normal);
+            var hard = DifficultySettings.For(Difficulty.Hard);
+            Assert.AreEqual(1, easy.EnemyHealth);
+            Assert.AreEqual(1, easy.EnemyDamage);
+            Assert.AreEqual(1, easy.EnemySpeed);
+            Assert.AreEqual(1, easy.EnemyCooldown);
+            Assert.Greater(hard.EnemyHealth, normal.EnemyHealth);
+            Assert.Greater(normal.EnemyHealth, easy.EnemyHealth);
+            Assert.Greater(hard.EnemyDamage, normal.EnemyDamage);
+            Assert.Greater(normal.EnemyDamage, easy.EnemyDamage);
+            Assert.Greater(hard.EnemySpeed, normal.EnemySpeed);
+            Assert.Greater(normal.EnemySpeed, easy.EnemySpeed);
+            Assert.Less(hard.EnemyCooldown, normal.EnemyCooldown);
+            Assert.Less(normal.EnemyCooldown, easy.EnemyCooldown);
+            Assert.Throws<ArgumentOutOfRangeException>(() => DifficultySettings.For((Difficulty)99));
+        }
+
         [Test] public void Campaign_CreatesFreshObjectivesForEveryAttempt()
         {
             var first = Campaign.Get(3).CreateObjective();

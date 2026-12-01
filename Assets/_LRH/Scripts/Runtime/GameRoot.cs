@@ -34,6 +34,8 @@ namespace LRH.Runtime
         public ProjectilePool Pool { get; private set; }
         public SoundFx Sounds { get; private set; }
         public bool IsPaused { get; private set; }
+        public Difficulty SelectedDifficulty { get; private set; } = Difficulty.Easy;
+        public DifficultySettings CurrentSettings { get; private set; } = DifficultySettings.For(Difficulty.Easy);
         public MissionFailure FailureReason => mission == null ? MissionFailure.None : mission.FailureReason;
         public ShipActor Player => player;
         public ShipActor Convoy => convoy;
@@ -168,6 +170,7 @@ namespace LRH.Runtime
             reportCancellation = null;
             var definition = Campaign.Get(number);
             ClearArena();
+            CurrentSettings = DifficultySettings.For(SelectedDifficulty);
             mission = new Mission(number, definition.CreateObjective());
             Time.timeScale = 1;
             IsPaused = false;
@@ -197,6 +200,12 @@ namespace LRH.Runtime
             IsPaused = true;
             Time.timeScale = 0;
             ui.ShowIntro(number);
+        }
+
+        public void SelectDifficulty(Difficulty difficulty)
+        {
+            DifficultySettings.For(difficulty); // Reject invalid selections before changing state.
+            SelectedDifficulty = difficulty;
         }
 
         public void Destroyed(string id, bool isPlayer)
@@ -238,7 +247,12 @@ namespace LRH.Runtime
             ui.ShowHud(mission.Number, player, player.Health, convoy, convoy == null ? null : convoy.Health, hostiles);
         }
 
-        public void Retry() { if (mission != null) StartMission(mission.Number); }
+        public void Retry()
+        {
+            if (mission == null) return;
+            SelectedDifficulty = CurrentSettings.Level;
+            StartMission(mission.Number);
+        }
 
         private void OnFinished(MissionState result)
         {

@@ -79,6 +79,237 @@ namespace LRH.Tests
             return null;
         }
 
+        private IEnumerator UnlockCampaign()
+        {
+            root.ReturnMenu();
+            Object.Destroy(root.gameObject);
+            yield return null;
+            repository = new MemoryRepository(true, true);
+            var director = new GameObject("Unlocked test director");
+            director.SetActive(false);
+            root = director.AddComponent<GameRoot>();
+            root.ConfigureRepository(repository);
+            director.SetActive(true);
+        }
+
+        private IEnumerator HitWithProjectile(ShipActor target, bool flyToTarget = false)
+        {
+            var health = target.Health;
+            int before = health.Current;
+            Vector2 at = target.transform.position;
+            root.Pool.Spawn(root.Player, flyToTarget ? at + Vector2.left * 3 : at, Vector2.right, 25);
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (health.Current == before && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(Mathf.Max(0, before - 25), health.Current, "A real projectile must hit exactly once.");
+        }
+
+        private IEnumerator FastForwardUntilFinished()
+        {
+            float previousMaximum = Time.maximumDeltaTime;
+            Time.maximumDeltaTime = 2;
+            Time.timeScale = 100;
+            try
+            {
+                float deadline = Time.realtimeSinceStartup + 12;
+                while (root.CurrentState == MissionState.Playing && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+            }
+            finally
+            {
+                Time.maximumDeltaTime = previousMaximum;
+                Time.timeScale = root.CurrentState == MissionState.Playing ? 1 : 0;
+            }
+            Assert.AreNotEqual(MissionState.Playing, root.CurrentState, "Mission should finish during accelerated simulation.");
+        }
+
+        [UnityTest]
+        public IEnumerator DifficultyButtons_StartSelectedModeWithMatchingHudAndEnemyHealth()
+        {
+            foreach (var difficulty in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            {
+                root.ReturnMenu();
+                root.PreviewMission(1);
+                var settings = DifficultySettings.For(difficulty);
+                Button choice = null;
+                foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                    if (button.GetComponentInChildren<Text>().text == settings.Name) choice = button;
+                Assert.IsNotNull(choice);
+                choice.onClick.Invoke();
+                Assert.AreEqual(difficulty, root.SelectedDifficulty);
+                Assert.IsNull(root.Arena, "Selecting difficulty must not start the simulation.");
+                yield return new WaitForSecondsRealtime(.05f);
+                Button start = null;
+                foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                    if (button.GetComponentInChildren<Text>().text == "Iniciar misión") start = button;
+                Assert.IsNotNull(start);
+                start.onClick.Invoke();
+                Assert.AreEqual(difficulty, root.CurrentSettings.Level);
+                Assert.AreEqual(difficulty == Difficulty.Easy ? 50 : difficulty == Difficulty.Normal ? 63 : 75,
+                    Ship("patrol").Health.Max);
+                Assert.AreEqual(100, root.Player.Health.Max);
+                Assert.AreEqual(settings.TimeLimitFor(1), root.RemainingSeconds);
+                StringAssert.Contains(settings.Name.ToUpperInvariant(), GameObject.Find("Tiempo restante").GetComponent<Text>().text);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Briefing_StoryAndDifficultyExplanationDoNotOverlapTitleOrButtons()
+        {
+            root.SelectDifficulty(Difficulty.Hard);
+            root.PreviewMission(1);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Text story = null, title = null, explanation = null;
+            foreach (var text in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+            {
+                if (text.text == Campaign.Get(1).Story) story = text;
+                if (text.text == Campaign.Get(1).Title) title = text;
+                if (text.text.Contains("Al agotarse el tiempo")) explanation = text;
+            }
+            Assert.IsNotNull(story); Assert.IsNotNull(title); Assert.IsNotNull(explanation);
+            var storyCorners = new Vector3[4]; var titleCorners = new Vector3[4];
+            story.rectTransform.GetWorldCorners(storyCorners);
+            title.rectTransform.GetWorldCorners(titleCorners);
+            Assert.Less(storyCorners[1].y, titleCorners[0].y, "Story must start below the mission title.");
+            var detailCorners = new Vector3[4]; var buttonCorners = new Vector3[4];
+            explanation.rectTransform.GetWorldCorners(detailCorners);
+            foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+            {
+                if (button.GetComponentInChildren<Text>().text != "Normal") continue;
+                ((RectTransform)button.transform).GetWorldCorners(buttonCorners);
+                Assert.Less(detailCorners[1].y, buttonCorners[0].y, "Explanation must start below the difficulty buttons.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyDifficulty_DoesNotMutateBaseConfigsOrAlliedShips()
+        {
+            yield return UnlockCampaign();
+            root.SelectDifficulty(Difficulty.Hard);
+            root.StartMission(2);
+            Assert.AreEqual(150, Ship("gunboat").Health.Max);
+            Assert.AreEqual(120, root.Convoy.Health.Max);
+            Assert.AreEqual(100, root.Player.Health.Max);
+            var original = ShipConfig.Load("gunboat");
+            var adjusted = original.ForEnemy(root.CurrentSettings);
+            Assert.AreEqual(100, original.health);
+            Assert.AreEqual(18, original.damage);
+            Assert.AreEqual(26, adjusted.damage);
+            Assert.AreEqual(2.16f, adjusted.speed, .001f);
+            Assert.AreEqual(1.76f, adjusted.cooldown, .001f);
+            root.StartMission(3);
+            Assert.AreEqual(105, Ship("battery1").Health.Max);
+            Assert.AreEqual(0, ShipConfig.Load("battery").ForEnemy(root.CurrentSettings).speed);
+        }
+
+        [UnityTest]
+        public IEnumerator MissionClock_CountsSimulationTimeAndFreezesOnPause()
+        {
+            root.StartMission(1);
+            double before = root.RemainingSeconds;
+            yield return new WaitForSeconds(.12f);
+            Assert.Less(root.RemainingSeconds, before);
+            root.Pause();
+            double paused = root.RemainingSeconds;
+            yield return new WaitForSecondsRealtime(.12f);
+            Assert.AreEqual(paused, root.RemainingSeconds);
+            root.Resume();
+            StringAssert.Contains("TIEMPO", GameObject.Find("Tiempo restante").GetComponent<Text>().text);
+            yield return new WaitForSeconds(.06f);
+            Assert.Less(root.RemainingSeconds, paused);
+        }
+
+        [UnityTest]
+        public IEnumerator Timeout_ShowsSpecificDefeatDoesNotUnlockAndRetryResetsHardMode()
+        {
+            root.SelectDifficulty(Difficulty.Hard);
+            root.StartMission(1);
+            Ship("patrol").enabled = false;
+            root.Player.enabled = false;
+            yield return FastForwardUntilFinished();
+            Assert.AreEqual(MissionState.Defeat, root.CurrentState);
+            Assert.AreEqual(MissionFailure.TimeExpired, root.FailureReason);
+            Assert.AreEqual(0, root.RemainingSeconds);
+            Assert.AreEqual(0, repository.SaveCount);
+            Assert.IsFalse(repository.Load().CanPlay(2));
+            string text = "";
+            foreach (var label in Object.FindObjectsByType<Text>(FindObjectsSortMode.None)) text += label.text;
+            StringAssert.Contains("Tiempo agotado", text);
+            root.Retry();
+            Assert.AreEqual(Difficulty.Hard, root.CurrentSettings.Level);
+            Assert.AreEqual(90, root.RemainingSeconds);
+            Assert.AreEqual(75, Ship("patrol").Health.Max);
+            Assert.AreEqual(MissionState.Playing, root.CurrentState);
+        }
+
+        [UnityTest]
+        public IEnumerator Escort_RealProjectileCombatAndFullRouteCompleteMission()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            foreach (var id in new[] { "patrol-2", "gunboat" })
+            {
+                var enemy = Ship(id);
+                while (enemy != null && enemy.Alive) yield return HitWithProjectile(enemy);
+            }
+            yield return FastForwardUntilFinished();
+            Assert.AreEqual(MissionState.Victory, root.CurrentState);
+            Assert.GreaterOrEqual(root.Convoy.transform.position.x, 8.99f);
+            Assert.IsTrue(root.Convoy.Alive);
+            Assert.AreEqual(1, repository.SaveCount);
+            Assert.IsTrue(repository.Load().IsCompleted(2));
+        }
+
+        [UnityTest]
+        public IEnumerator Escort_EnemyProjectileDestroysConvoyAndDoesNotSaveVictory()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            root.Pool.Spawn(Ship("gunboat"), root.Convoy.transform.position, Vector2.up, 120);
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (root.CurrentState == MissionState.Playing && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(MissionState.Defeat, root.CurrentState);
+            Assert.AreEqual(MissionFailure.ObjectiveDestroyed, root.FailureReason);
+            Assert.AreEqual(0, repository.SaveCount);
+        }
+
+        [UnityTest]
+        public IEnumerator Batteries_FlyingProjectilesMustDestroyBothToWin()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(3);
+            foreach (var id in new[] { "battery1", "battery2" })
+            {
+                var battery = Ship(id);
+                while (battery != null && battery.Alive) yield return HitWithProjectile(battery, true);
+                if (id == "battery1") Assert.AreEqual(MissionState.Playing, root.CurrentState);
+            }
+            yield return null;
+            Assert.AreEqual(MissionState.Victory, root.CurrentState);
+            Assert.AreEqual(1, repository.SaveCount);
+            Assert.IsTrue(repository.Load().IsCompleted(3));
+        }
+
+        [UnityTest]
+        public IEnumerator MissionTwoToThree_ClearsOldConvoyImmediatelyAndRemovesItsHud()
+        {
+            yield return UnlockCampaign();
+            root.StartMission(2);
+            var previousArena = root.Arena;
+            var previousConvoy = root.Convoy;
+            root.StartMission(3);
+            Assert.IsNull(root.Convoy);
+            Assert.IsFalse(previousArena.gameObject.activeSelf);
+            Assert.IsFalse(previousConvoy.gameObject.activeInHierarchy);
+            Assert.AreEqual(3, root.Arena.GetComponentsInChildren<ShipActor>().Length);
+            yield return null;
+            Assert.IsTrue(previousArena == null);
+            Assert.IsNull(GameObject.Find("Convoy / barra de vida"));
+            foreach (var text in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+                Assert.IsFalse(text.text.StartsWith("Convoy   "));
+        }
+
         [UnityTest]
         public IEnumerator Victory_UsesOwnBackgroundAndContinueStartsUnlockedMission()
         {

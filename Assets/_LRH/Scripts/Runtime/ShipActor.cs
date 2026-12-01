@@ -31,6 +31,7 @@ namespace LRH.Runtime
             Vector2 at, ShipActor target = null, IAttackStrategy strategy = null, IInputSource playerInput = null)
         {
             var config = ShipConfig.Load(kind);
+            if (faction == Faction.Enemy) config = config.ForEnemy(root.CurrentSettings);
             var go = new GameObject(id);
             go.transform.SetParent(root.Arena, false);
             go.transform.position = at;

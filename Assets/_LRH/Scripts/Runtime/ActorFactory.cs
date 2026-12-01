@@ -14,6 +14,16 @@ namespace LRH.Runtime
         public float range;
         public float scale = 1;
 
+        public ShipConfig ForEnemy(DifficultySettings settings) => new ShipConfig
+        {
+            health = Mathf.CeilToInt(health * settings.EnemyHealth),
+            damage = Mathf.CeilToInt(damage * settings.EnemyDamage),
+            speed = speed * settings.EnemySpeed,
+            cooldown = cooldown * settings.EnemyCooldown,
+            range = range,
+            scale = scale
+        };
+
         public static ShipConfig Load(string name)
         {
             var asset = Resources.Load<TextAsset>("Configs/" + name);

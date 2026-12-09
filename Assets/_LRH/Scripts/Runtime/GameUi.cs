@@ -40,6 +40,12 @@ namespace LRH.Runtime
         private readonly List<MapMarker> mapMarkers = new List<MapMarker>();
         private readonly Dictionary<Health, Action<int, int>> enemyObservers = new Dictionary<Health, Action<int, int>>();
 
+        internal event Action<int> MissionPreviewRequested;
+        internal event Action<int, Difficulty> MissionDifficultyRequested;
+        internal event Action<int> MissionStartRequested;
+        internal event Action MissionRetryRequested;
+        internal event Action MenuRequested;
+
         private sealed class MapMarker
         {
             public RectTransform Rect;
@@ -114,22 +120,21 @@ namespace LRH.Runtime
             var title=Text(background,"LA RESURRECCIÓN\nDEL HUÁSCAR",52,new Vector2(-460,-190),new Vector2(760,200),Cream);
             title.font=titleFont;
             Text(background,"CAMPAÑA NAVAL · HISTORIA ALTERNATIVA",21,new Vector2(-460,-320),new Vector2(760,36),Gold);
-            Button(background, "01 · Ecos del Pacífico", new Vector2(-460, -430), () => root.PreviewMission(1));
+            Button(background, "01 · Ecos del Pacífico", new Vector2(-460, -430), () => MissionPreviewRequested?.Invoke(1));
             Button(background, progress.CanPlay(2) ? "02 · Convoy bajo fuego" : "02 · Convoy bajo fuego (bloqueada)",
-                new Vector2(-460, -535), () => root.PreviewMission(2), progress.CanPlay(2));
+                new Vector2(-460, -535), () => MissionPreviewRequested?.Invoke(2), progress.CanPlay(2));
             Button(background, progress.CanPlay(3) ? "03 · Silencio en la costa" : "03 · Silencio en la costa (bloqueada)",
-                new Vector2(-460, -640), () => root.PreviewMission(3), progress.CanPlay(3));
+                new Vector2(-460, -640), () => MissionPreviewRequested?.Invoke(3), progress.CanPlay(3));
             Button(background, "Salir del juego", new Vector2(-625, -745), Quit, true, new Vector2(350, 76));
             Button(background, "Créditos", new Vector2(-235, -745), ShowCredits, true, new Vector2(270, 72));
             VolumeControl(background,progress.MasterVolume);
             Footer(background, "Obra de ficción inspirada en un contexto histórico. Estos eventos no sucedieron en la realidad.");
         }
 
-        public void ShowIntro(int number)
+        internal void ShowIntro(MissionDefinition definition, DifficultySettings settings)
         {
             Clear();
-            var definition = Campaign.Get(number);
-            var settings = DifficultySettings.For(root.SelectedDifficulty);
+            int number = definition.Number;
             var panel = Panel("Carta de misión", Navy);
             Text(panel, "MISIÓN 0" + number, 38, new Vector2(-380, -142), new Vector2(700, 70), Gold);
             Text(panel, definition.Title, 60, new Vector2(-380, -252), new Vector2(780, 116), Cream, FontStyle.Bold);
@@ -149,7 +154,7 @@ namespace LRH.Runtime
                 var level = levels[i];
                 var option = DifficultySettings.For(level);
                 var button = Button(panel, option.Name, new Vector2(320 + i * 240, -665),
-                    () => { root.SelectDifficulty(level); ShowIntro(number); }, true, new Vector2(220, 72));
+                    () => MissionDifficultyRequested?.Invoke(number, level), true, new Vector2(220, 72));
                 button.GetComponentInChildren<Text>().color = level == settings.Level ? Gold : Cream;
             }
             string combat = settings.Level == Difficulty.Easy ? "Estadísticas originales de combate."
@@ -157,8 +162,8 @@ namespace LRH.Runtime
                 : "Enemigos: +50 % vida, +40 % daño, +20 % velocidad.\nDisparan con un intervalo 20 % menor.";
             Text(panel, combat + "\nLímite: " + FormatTime(settings.TimeLimitFor(number)) +
                 " · Al agotarse el tiempo, pierdes.", 25, new Vector2(560, -815), new Vector2(700, 150), Cream);
-            Button(panel, "Iniciar misión", new Vector2(-380, -770), () => root.StartMission(number), true, new Vector2(650, 82));
-            Button(panel, "Volver al menú", new Vector2(-380, -875), root.ReturnMenu, true, new Vector2(650, 82));
+            Button(panel, "Iniciar misión", new Vector2(-380, -770), () => MissionStartRequested?.Invoke(number), true, new Vector2(650, 82));
+            Button(panel, "Volver al menú", new Vector2(-380, -875), () => MenuRequested?.Invoke(), true, new Vector2(650, 82));
             Footer(panel, "Esta obra es ficción; no representa sucesos históricos reales.");
         }
 
@@ -173,7 +178,7 @@ namespace LRH.Runtime
             string[] developers={"MauroSullcaMamani","SrEstrada","ChristianAlexYana","frix241"};
             for(int i=0;i<developers.Length;++i)
                 HudText(card,developers[i],30,40,250+i*64,920,48,Cream,true).alignment=TextAnchor.MiddleCenter;
-            Button(card,"Volver al menú",new Vector2(0,-580),root.ReturnMenu,true,new Vector2(600,64));
+            Button(card,"Volver al menú",new Vector2(0,-580),()=>MenuRequested?.Invoke(),true,new Vector2(600,64));
             Footer(panel,"Una historia alternativa de ficción.");
         }
 
@@ -330,11 +335,12 @@ namespace LRH.Runtime
             Text(panel, "PARTIDA EN PAUSA", 82, new Vector2(0, -240), new Vector2(1450, 120), Gold, FontStyle.Bold);
             Text(panel, "El mar puede esperar.", 34, new Vector2(0, -360), new Vector2(1050, 64), Cream);
             Button(panel, "Continuar partida", new Vector2(0, -535), root.Resume);
-            Button(panel, "Volver al menú", new Vector2(0, -650), root.ReturnMenu);
+            Button(panel, "Volver al menú", new Vector2(0, -650), () => MenuRequested?.Invoke());
             Footer(panel, "ESC para continuar");
         }
 
-        public void ShowResult(int number, MissionState result, MissionFailure failure)
+        internal void ShowResult(MissionDefinition definition, DifficultySettings settings,
+            MissionState result, MissionFailure failure, int? nextMission)
         {
             Clear();
             bool victory=result==MissionState.Victory;
@@ -344,25 +350,25 @@ namespace LRH.Runtime
             SetTopLeft(card.rectTransform,100,146,750,736);
             var heading=HudText(card.transform,victory?"VICTORIA":"DERROTA",62,40,30,670,90,victory?Gold:Signal);
             heading.font=titleFont;
-            HudText(card.transform,"MISIÓN 0"+number+" · "+root.CurrentSettings.Name+" · "+(victory?"Objetivo cumplido":"Operación interrumpida"),23,40,134,670,48,Cream,true);
+            HudText(card.transform,"MISIÓN 0"+definition.Number+" · "+settings.Name+" · "+(victory?"Objetivo cumplido":"Operación interrumpida"),23,40,134,670,48,Cream,true);
             string message=victory
-                ? Campaign.Get(number).VictoryText
+                ? definition.VictoryText
                 :failure==MissionFailure.TimeExpired?"Tiempo agotado. La ventana de operación se cerró antes de cumplir el objetivo. Reintenta la misión o elige otra dificultad en el menú."
                 :failure==MissionFailure.ObjectiveDestroyed?"El convoy fue destruido. Mantente cerca y protege su ruta en el próximo intento."
                     :"El Huáscar ha sido destruido. Reagrupa la flota y vuelve a intentarlo.";
             HudText(card.transform,message,26,40,210,670,126,Cream).alignment=TextAnchor.UpperLeft;
             reportLabel=HudText(card.transform,"Preparando el informe de combate...",21,40,354,670,70,Gold);
             reportLabel.alignment=TextAnchor.UpperLeft;
-            if(victory && number<3)
+            if(nextMission.HasValue)
             {
-                Button(card.transform,"Continuar campaña",new Vector2(0,-490),()=>root.PreviewMission(number+1),true,new Vector2(650,68));
-                Button(card.transform,"Repetir misión",new Vector2(0,-582),root.Retry,true,new Vector2(650,68));
-                Button(card.transform,"Volver al menú",new Vector2(0,-674),root.ReturnMenu,true,new Vector2(650,68));
+                Button(card.transform,"Continuar campaña",new Vector2(0,-490),()=>MissionPreviewRequested?.Invoke(nextMission.Value),true,new Vector2(650,68));
+                Button(card.transform,"Repetir misión",new Vector2(0,-582),()=>MissionRetryRequested?.Invoke(),true,new Vector2(650,68));
+                Button(card.transform,"Volver al menú",new Vector2(0,-674),()=>MenuRequested?.Invoke(),true,new Vector2(650,68));
             }
             else
             {
-                Button(card.transform,victory?"Repetir misión":"Reintentar misión",new Vector2(0,-510),root.Retry,true,new Vector2(650,72));
-                Button(card.transform,"Volver al menú",new Vector2(0,-610),root.ReturnMenu,true,new Vector2(650,72));
+                Button(card.transform,victory?"Repetir misión":"Reintentar misión",new Vector2(0,-510),()=>MissionRetryRequested?.Invoke(),true,new Vector2(650,72));
+                Button(card.transform,"Volver al menú",new Vector2(0,-610),()=>MenuRequested?.Invoke(),true,new Vector2(650,72));
             }
             Footer(panel,"Una historia alternativa de ficción · La Resurrección del Huáscar");
         }

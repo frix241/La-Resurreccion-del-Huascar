@@ -98,6 +98,11 @@ namespace LRH.Runtime
             Sounds = gameObject.AddComponent<SoundFx>();
             ui = new GameObject("LRH / Interface").AddComponent<GameUi>();
             ui.Initialize(this);
+            ui.MissionPreviewRequested += PreviewMission;
+            ui.MissionDifficultyRequested += ChangePreviewDifficulty;
+            ui.MissionStartRequested += StartMission;
+            ui.MissionRetryRequested += Retry;
+            ui.MenuRequested += ReturnMenu;
             ReturnMenu();
         }
 
@@ -205,7 +210,14 @@ namespace LRH.Runtime
             if (!progress.CanPlay(number)) return;
             IsPaused = true;
             Time.timeScale = 0;
-            ui.ShowIntro(number);
+            ui.ShowIntro(Campaign.Get(number), DifficultySettings.For(SelectedDifficulty));
+        }
+
+        private void ChangePreviewDifficulty(int number, Difficulty difficulty)
+        {
+            if (!progress.CanPlay(number)) return;
+            SelectDifficulty(difficulty);
+            ui.ShowIntro(Campaign.Get(number), DifficultySettings.For(SelectedDifficulty));
         }
 
         public void SelectDifficulty(Difficulty difficulty)
@@ -269,16 +281,19 @@ namespace LRH.Runtime
             }
             Time.timeScale = 0;
             Sounds.Result(result==MissionState.Victory);
-            ui.ShowResult(mission.Number, result, mission.FailureReason);
+            int? nextMission = null;
+            if (result == MissionState.Victory && progress.CanPlay(mission.Number + 1))
+                nextMission = mission.Number + 1;
+            ui.ShowResult(Campaign.Get(mission.Number), CurrentSettings, result, mission.FailureReason, nextMission);
             reportCancellation = new CancellationTokenSource();
-            ShowReportAsync(mission, events.ToArray(), reportCancellation.Token);
+            ShowReportAsync(mission, reportCancellation.Token);
         }
 
-        private async void ShowReportAsync(Mission source, CombatEvent[] snapshot, CancellationToken token)
+        private async void ShowReportAsync(Mission source, CancellationToken token)
         {
             try
             {
-                var report = await CombatReporter.AnalyzeAsync(snapshot, token);
+                var report = await CombatReporter.AnalyzeAsync(events, token);
                 if (this != null && !token.IsCancellationRequested && mission == source)
                     ui.UpdateReport("Daño total: " + report.TotalDamage + "  ·  Destruidos: " + report.Destroyed +
                         (report.TopSource.Length == 0 ? "" : "  ·  Más impactos: " + report.TopSource));
@@ -292,7 +307,15 @@ namespace LRH.Runtime
             Time.timeScale = 1;
             reportCancellation?.Cancel();
             reportCancellation?.Dispose();
-            if (ui != null) Destroy(ui.gameObject);
+            if (ui != null)
+            {
+                ui.MissionPreviewRequested -= PreviewMission;
+                ui.MissionDifficultyRequested -= ChangePreviewDifficulty;
+                ui.MissionStartRequested -= StartMission;
+                ui.MissionRetryRequested -= Retry;
+                ui.MenuRequested -= ReturnMenu;
+                Destroy(ui.gameObject);
+            }
             if (GameCamera != null) Destroy(GameCamera.gameObject);
         }
     }

@@ -8,6 +8,8 @@ Los paneles y estados de botones usan texturas pintadas con borde de latón, cen
 
 ## Resultado y opciones
 
+Los botones de campaña de `GameUi` emiten solicitudes. `GameRoot` consulta el progreso, inicia o reintenta la misión y pasa a la vista los datos de la introducción y del resultado. Al ganar, también decide si corresponde ofrecer «Continuar campaña». El informe de combate captura los eventos una vez antes de analizarlos en segundo plano. El [flujo MVC y la medición](CAMPANA_MVC_Y_RENDIMIENTO.md) detallan ambos cambios.
+
 - Victoria: fondo propio de llegada al puerto con luz cálida; título, explicación e informe de combate en una tarjeta de la izquierda. «Continuar campaña» abre la introducción de la siguiente misión desbloqueada; también se puede repetir o volver al menú.
 - Derrota: fondo propio del Huáscar averiado en mar de tormenta. El mensaje distingue destrucción del Huáscar y pérdida del convoy. Opciones «Reintentar misión» y «Volver al menú».
 - Menú: títulos de misiones más breves, opciones en estilo oración («Salir del juego», «Créditos», «Iniciar misión», «Continuar partida»). Los botones reservan espacio interior para que sus textos no toquen los marcos.

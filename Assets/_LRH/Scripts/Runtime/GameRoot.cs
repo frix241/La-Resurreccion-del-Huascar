@@ -286,14 +286,14 @@ namespace LRH.Runtime
                 nextMission = mission.Number + 1;
             ui.ShowResult(Campaign.Get(mission.Number), CurrentSettings, result, mission.FailureReason, nextMission);
             reportCancellation = new CancellationTokenSource();
-            ShowReportAsync(mission, events.ToArray(), reportCancellation.Token);
+            ShowReportAsync(mission, reportCancellation.Token);
         }
 
-        private async void ShowReportAsync(Mission source, CombatEvent[] snapshot, CancellationToken token)
+        private async void ShowReportAsync(Mission source, CancellationToken token)
         {
             try
             {
-                var report = await CombatReporter.AnalyzeAsync(snapshot, token);
+                var report = await CombatReporter.AnalyzeAsync(events, token);
                 if (this != null && !token.IsCancellationRequested && mission == source)
                     ui.UpdateReport("Daño total: " + report.TotalDamage + "  ·  Destruidos: " + report.Destroyed +
                         (report.TopSource.Length == 0 ? "" : "  ·  Más impactos: " + report.TopSource));

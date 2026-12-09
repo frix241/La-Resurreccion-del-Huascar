@@ -41,6 +41,22 @@ var cases = new (string name, Action test)[]
     ("T37 difficulty scales pressure and time", () => { var easy = DifficultySettings.For(Difficulty.Easy); var hard = DifficultySettings.For(Difficulty.Hard); Check(easy.EnemyHealth == 1 && hard.EnemyDamage > easy.EnemyDamage && hard.EnemyCooldown < easy.EnemyCooldown && hard.TimeLimitFor(3) < easy.TimeLimitFor(3)); }),
     ("T38 campaign objectives are fresh on retry", () => { var definition = Campaign.Get(3); var a = definition.CreateObjective(); a.Destroy("battery1"); a.Destroy("battery2"); Check(a.Complete && !definition.CreateObjective().Complete); }),
     ("T39 invalid clock input is rejected", () => { var m = new Mission(1, new EliminateObjective("patrol")); Throws<ArgumentOutOfRangeException>(() => m.AdvanceTime(double.NaN)); Check(m.RemainingSeconds == 180); }),
+    ("T40 combat report preserves a mutable list snapshot", () =>
+    {
+        var events = new List<CombatEvent>
+        {
+            new CombatEvent(18, true, "patrol"),
+            new CombatEvent(30, false, "huascar")
+        };
+        var expected = CombatReporter.Analyze(events, CancellationToken.None);
+        var task = CombatReporter.AnalyzeAsync(events, CancellationToken.None);
+        events.Clear();
+        events.Add(new CombatEvent(999, false, "convoy"));
+        var actual = task.GetAwaiter().GetResult();
+        Check(actual.TotalDamage == expected.TotalDamage && actual.Destroyed == expected.Destroyed &&
+            actual.TopSource == expected.TopSource);
+        Check(actual.TotalDamage == 48 && actual.Destroyed == 1 && actual.TopSource == "huascar");
+    }),
 };
 
 int failures = 0;

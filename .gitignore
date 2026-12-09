@@ -24,8 +24,9 @@
 .vs/
 .idea/
 .vscode/
-# Keep the hand-written test project but not its generated output
+# Keep hand-written .NET projects and ignore their generated outputs
 !/Tests/CoreChecks/CoreChecks.csproj
+!/Tools/CombatReportBenchmark/CombatReportBenchmark.csproj
 **/bin/
 **/obj/
 .superpowers/

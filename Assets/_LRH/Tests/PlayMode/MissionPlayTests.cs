@@ -313,13 +313,29 @@ namespace LRH.Tests
         [UnityTest]
         public IEnumerator Victory_UsesOwnBackgroundAndContinueStartsUnlockedMission()
         {
-            root.StartMission(1);Ship("patrol").Receive(1000,"test");yield return null;
+            Button first = null;
+            foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                if (button.GetComponentInChildren<Text>().text == "01 · Ecos del Pacífico") first = button;
+            Assert.IsNotNull(first);
+            first.onClick.Invoke();
+            Assert.IsNull(root.Arena, "Opening the briefing must not start the mission.");
+
+            Button start = null;
+            foreach (var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
+                if (button.GetComponentInChildren<Text>().text == "Iniciar misión") start = button;
+            Assert.IsNotNull(start);
+            start.onClick.Invoke();
+            Assert.AreEqual(1, root.MissionNumber);
+            Ship("patrol").Receive(1000, "test");
+            yield return null;
+            Assert.AreEqual(1, repository.SaveCount);
+            Assert.IsTrue(repository.Load().CanPlay(2));
             Assert.AreEqual("victory-background",GameObject.Find("Resultado / victoria").GetComponent<Image>().sprite.texture.name);
             Button next=null;
             foreach(var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
                 if(button.GetComponentInChildren<Text>().text=="Continuar campaña")next=button;
             Assert.IsNotNull(next);next.onClick.Invoke();yield return null;
-            Button start=null;
+            start=null;
             foreach(var button in Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
                 if(button.GetComponentInChildren<Text>().text=="Iniciar misión")start=button;
             Assert.IsNotNull(start);start.onClick.Invoke();

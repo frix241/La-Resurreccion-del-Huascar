@@ -1,6 +1,8 @@
 # Laboratorio 10 · Formulación, diseño y prototipo MVC
 
-El informe de formulación y sus diagramas se entregan juntos en `lab10/lab10.docx` como documentación académica externa al repositorio.
+La Resurrección del Huáscar propone una campaña naval ficticia en español para niños interesados en la Guerra del Pacífico. El prototipo ofrece tres misiones con objetivos distintos y permite guardar y recuperar el avance. La evaluación del laboratorio se centra en el funcionamiento de esas capacidades.
+
+El informe y los diagramas están en la carpeta académica de entrega. Este repositorio incluye el [plan inicial de pruebas](plan_inicial_de_pruebas.csv) y la [matriz de trazabilidad](trazabilidad_inicial.csv) para que el flujo se pueda revisar junto al código. El plan distingue las condiciones del prototipo de los resultados registrados en el Lab 11.
 
 ## Incremento reproducible
 
@@ -11,3 +13,5 @@ El informe de formulación y sus diagramas se entregan juntos en `lab10/lab10.do
 La vista `GameUi` emite solicitudes de campaña. El controlador `GameRoot` consulta a `Progress` y `Campaign`, crea la misión y presenta su resultado. Los [detalles del flujo](../../docs/CAMPANA_MVC_Y_RENDIMIENTO.md) enlazan su implementación y las pruebas.
 
 El entorno del prototipo usa Unity para importar, compilar y ejecutar el juego. El proyecto `Tests/CoreChecks/CoreChecks.csproj` permite verificar `LRH.Core` con .NET 10 sin abrir Unity.
+
+La separación del flujo de campaña está en `951015f`. La revisión funcional verificada en Unity es [`364a4e8`](https://github.com/frix241/La-Resurreccion-del-Huascar/commit/364a4e846cd9fe13ab3b4c64130f78a3674407b5).

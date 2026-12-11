@@ -27,6 +27,7 @@
 # Keep hand-written .NET projects and ignore their generated outputs
 !/Tests/CoreChecks/CoreChecks.csproj
 !/Tools/CombatReportBenchmark/CombatReportBenchmark.csproj
+!/Tools/CombatCaptureBenchmark/CombatCaptureBenchmark.csproj
 **/bin/
 **/obj/
 .superpowers/

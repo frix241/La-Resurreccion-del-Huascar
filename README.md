@@ -56,3 +56,10 @@ En Unity, abre **Window → General → Test Runner** y ejecuta las suites **Edi
 ## Estado
 
 Proyecto en desarrollo. Las historias de usuario, su prioridad y su avance están en **Issues** y en el tablero del proyecto.
+
+## Entrega académica y licencias
+
+- [Laboratorio 10](teo/lab10/README.md). Formulación, prototipo y verificación del flujo MVC.
+- [Laboratorio 11](teo/lab11/README.md). Verificación de la campaña, trazabilidad y experimentos reproducibles.
+
+El código original del equipo se distribuye bajo la [licencia MIT](LICENSE). La tipografía, los recursos gráficos, el audio y los componentes de terceros conservan sus condiciones aplicables. Consulta los [créditos de recursos](docs/creditos_assets.md) y la [licencia de la tipografía](Assets/_LRH/Resources/Fonts/LICENSE.txt).

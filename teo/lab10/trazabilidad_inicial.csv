@@ -1,0 +1,8 @@
+﻿Código,Objetivo y requerimientos,Caso o evidencia esperada
+P01,"OE2–OE3 · RF01, RN01","Intentar M2 bloqueada, cambiar dificultad, revisar que no se cree el escenario y luego iniciar M1."
+P02,OE3 · RF02,Inyectar entrada para mover el barco y proyectil para reducir la vida una vez.
+P03,OE3 · RF03,"Completar M1, escoltar vivo el convoy, probar su pérdida y destruir las dos baterías. Probar empate entre éxito y derrota."
+P04,OE3 · RF04,"Pausar, medir que el reloj se conserva, reanudar, agotar el tiempo y reintentar."
+P05,OE3 · RF05,"Victoria desde el menú, guardado, desbloqueo y reapertura. Degradación controlada con guardado corrupto."
+P06,"OE4 · RF06, RN02","Probar cancelación, cambiar la lista original tras iniciar y comparar ambos modos en las cuatro cargas."
+P07,OE1–OE4 · RN03,"Registrar versión, comando, Git, evidencias crudas, fuentes y atribución."

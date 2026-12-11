@@ -1,0 +1,10 @@
+﻿ID,Clase o artefacto,Verificación y estado
+RF01,GameUi / GameRoot / DifficultySettings,LockedMission_DoesNotCreateArena y DifficultyButtons_StartSelectedModeWithMatchingHudAndEnemyHealth. Aprobadas.
+RF02,UnityInputAdapter / ShipActor / Health,"InjectedInput_MovesShipForward, PatrolHit_AppliesDamageOnce y Hud_HealthFillReflectsActualDamage. Aprobadas."
+RF03,Campaign / Mission / IMissionObjective,"Victoria de patrullera, Escort_RealProjectileCombatAndFullRouteCompleteMission, Escort_EnemyProjectileDestroysConvoyAndDoesNotSaveVictory, Batteries_FlyingProjectilesMustDestroyBothToWin y T11. Aprobadas."
+RF04,GameRoot / Mission / DifficultySettings,MissionClock_CountsSimulationTimeAndFreezesOnPause y Timeout_ShowsSpecificDefeatDoesNotUnlockAndRetryResetsHardMode. Aprobadas.
+RF05,Progress / ProgressStore / IProgressRepository,"Victory_UsesOwnBackgroundAndContinueStartsUnlockedMission y T22–T25 para guardado corrupto, restauración, respaldo y volumen. Aprobadas."
+RF06,CombatReporter / GameRoot / GameUi,"T18, T19, T27 y T40 para aislamiento, cancelación y contenido. La comprobación de vigencia se evidencia por inspección de GameRoot."
+RN01,LRH.Core.asmdef / CoreChecks / PlayMode,Compilación del núcleo fuera del motor y recorrido de botones hasta desbloqueo. Aprobados.
+RN02,CombatReportBenchmark / CSV,320/320 pares iguales. Medianas y p95 observados en las cuatro cargas.
+RN03,Git / README / LICENSE / evidencias,"Rama, hashes, tag local, instrucciones, datos y reporte disponibles. 9/9 requerimientos cuentan con trazabilidad."

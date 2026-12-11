@@ -2,7 +2,9 @@
 
 La Resurrección del Huáscar propone una campaña naval ficticia en español para niños interesados en la Guerra del Pacífico. El prototipo ofrece tres misiones con objetivos distintos y permite guardar y recuperar el avance. La evaluación del laboratorio se centra en el funcionamiento de esas capacidades.
 
-El informe y los diagramas están en la carpeta académica de entrega. Este repositorio incluye el [plan inicial de pruebas](plan_inicial_de_pruebas.csv) y la [matriz de trazabilidad](trazabilidad_inicial.csv) para que el flujo se pueda revisar junto al código. El plan distingue las condiciones del prototipo de los resultados registrados en el Lab 11.
+El informe del Laboratorio 10 incluye la identificación del equipo, la fecha, el entorno, el commit evaluado y los diagramas del prototipo. Está disponible en [PDF](informe-Lab10.pdf) y [Word](lab10.docx).
+
+El [plan inicial de pruebas](plan_inicial_de_pruebas.csv) y la [matriz de trazabilidad](trazabilidad_inicial.csv) permiten revisar el flujo junto al código. El plan distingue las condiciones del prototipo de los resultados registrados en el Lab 11.
 
 ## Incremento reproducible
 

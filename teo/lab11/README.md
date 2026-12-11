@@ -1,6 +1,8 @@
 # Laboratorio 11 · Implementación, experimentación y comunicación
 
-El informe, el manual y la memoria se entregan por separado en el paquete académico. La aplicación se abre desde `Assets/_LRH/Scenes/Main.unity` con Unity 6000.6.8f1. Los niños interesados en el tema son el público previsto y la evaluación realizada comprueba el funcionamiento del prototipo.
+El informe del Laboratorio 11 identifica al equipo, la fecha, el entorno y el commit evaluado. Describe el método, los resultados y las limitaciones. Está disponible en [PDF](informe-Lab11.pdf) y [Word](lab11.docx). El manual y la memoria forman parte del paquete académico.
+
+La aplicación se abre desde `Assets/_LRH/Scenes/Main.unity` con Unity 6000.6.8f1. Los niños interesados en el tema son el público previsto y la evaluación realizada comprueba el funcionamiento del prototipo.
 
 ## Verificación
 

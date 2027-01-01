@@ -36,7 +36,7 @@ jobs:
           dotnet run --no-restore --configuration Release --project Tests/CoreChecks/CoreChecks.csproj | tee core-checks.log
       - name: Test evidence
         if: always() && steps.suite.outputs.present == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: core-checks-${{ github.run_id }}
           path: core-checks.log
